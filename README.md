@@ -36,7 +36,7 @@ SmartPhylo Build ใช้ [Nextstrain Augur](https://docs.nextstrain.org/projec
 | เวิร์กโฟลว์ | ใช้เมื่อ | ขั้นตอน |
 |---|---|---|
 | **Nextstrain pipeline (Augur)** | สร้างต้นไม้ใหม่พร้อม time tree, traits และแผนที่ | filter → align → tree → refine → … → export |
-| **IQ-TREE only** | ต้องการ ML tree พร้อม ModelFinder (Auto), UFBoot และ SH-aLRT (กำหนดจำนวนรอบได้ ค่าเริ่มต้น 1,000) โดยไม่ใช้ Augur | (MAFFT) → IQ-TREE |
+| **IQ-TREE only** | ต้องการ ML tree พร้อม ModelFinder (Auto), UFBoot และ SH-aLRT (กำหนดจำนวนรอบได้ ค่าเริ่มต้น 1,000) โดยไม่ใช้ Augur | (MAFFT) → (trimAl) → IQ-TREE |
 | **Existing tree → Add new sequences** | เพิ่มตัวอย่างใหม่ลงในต้นไม้เดิม | MAFFT `--add --keeplength` → วางด้วย IQ-TREE (`-g` คงต้นไม้เดิม หรือ `-t` เริ่มจากต้นไม้เดิม), EPA-ng + gappa หรือ UShER → (ต่อด้วย time tree ได้) |
 | **Existing tree → Re-analyse** | ทำ time tree, traits และแผนที่บนต้นไม้เดิมโดยไม่สร้างใหม่ | refine → … → export |
 
@@ -44,6 +44,20 @@ SmartPhylo Build ใช้ [Nextstrain Augur](https://docs.nextstrain.org/projec
   (ดูจากชุดตัวอย่างใต้กิ่ง) และแสดงใน SmartPhylo View (Node labels → Support) พร้อมเกณฑ์ขั้นต่ำ
 - **ตัวอย่างใหม่** จะถูกระบายสีให้อัตโนมัติใน SmartPhylo View (`new_sample`); EPA-ng ให้ค่า `placement_lwr`
   (ความมั่นใจของตำแหน่งที่วาง) กับตัวอย่างใหม่แต่ละตัว
+### การจัดการ alignment (หัวข้อ Alignment clean-up ในแท็บ 5)
+
+| ทำอะไร | ใช้กับ | ผลต่อพิกัด |
+|---|---|---|
+| **Fill end gaps with N** | Nextstrain pipeline (ไวรัส) | ความยาวเท่าเดิม |
+| **Remove the reference sequence** | ที่มีการ align กับ reference | ความยาวเท่าเดิม ลด 1 ลำดับ |
+| **Mask sites (replace with N)** | Nextstrain pipeline | ความยาวเท่าเดิม |
+| **Trim columns with trimAl** | IQ-TREE only เท่านั้น | **พิกัดเปลี่ยน** |
+
+- **ทำไมแยกกัน:** ขั้น ancestral, translate และ clades ของ Augur อ้างอิงตำแหน่งตาม reference การตัดคอลัมน์ทิ้งทำให้ตำแหน่งหลังจุดที่ตัดเลื่อนทั้งหมด ผลแปลงกรดอะมิโนจึงผิดโดยไม่มี error โปรแกรมจึงเปิดให้ตัดเฉพาะเวิร์กโฟลว์ที่สร้างต้นไม้อย่างเดียว ส่วนเวิร์กโฟลว์เต็มให้ใช้ mask ซึ่งแทนด้วย N และคงความยาวไว้
+- **Mask ปลายสาย:** เหมาะกับบริเวณไพรเมอร์หรือปลายสายที่อ่านไม่น่าเชื่อถือ ใส่จำนวนตำแหน่งหัวและท้ายที่ต้องการปิดบัง
+- **โหมดของ trimAl:** `automated1` เลือกวิธีจากลักษณะข้อมูลเอง, `gappyout` ตัดคอลัมน์ที่มี gap มาก, `gt` ตัดตามเกณฑ์สัดส่วนข้อมูลที่กำหนด
+- **ข้อควรระวัง:** กับเชื้อที่ใกล้ชิดกันมาก เช่น การระบาดชุดเดียวกัน การตัดมักลบตำแหน่งที่ให้ข้อมูลจริงทิ้งด้วย ปิดไว้เป็นค่าเริ่มต้น
+
 - **เลือกเครื่องมือวาง:** IQ-TREE เหมาะกับไม่เกินไม่กี่พันลำดับ; EPA-ng หลักพันถึงหลักหมื่น (ต้นไม้ไม่ถูกแก้);
   UShER เร็วที่สุดแต่เหมาะกับเชื้อที่ใกล้ชิดกันมาก (เช่น การระบาดชุดเดียวกัน) และไม่มีค่า bootstrap
 
@@ -66,7 +80,7 @@ Snippy แล้วรวมด้วย `snippy-core` (ใช้ไฟล์ `c
 
 ดาวน์โหลดตัวติดตั้งที่ตรงกับเครื่องจาก[หน้า Releases](https://github.com/worawat300/smartphylo/releases/latest) ตัวติดตั้งแต่ละไฟล์มีทั้งสองโปรแกรม
 (SmartPhylo Build และ SmartPhylo View), Python และเครื่องมือที่ใช้ทั้งหมด (Augur, MAFFT, IQ-TREE, FastTree, SeqKit,
-EPA-ng, gappa, UShER) ไม่ต้องใช้ conda ไม่ต้องต่ออินเทอร์เน็ต และไม่ต้องใช้รหัสผ่านผู้ดูแลระบบตอนติดตั้ง
+EPA-ng, gappa, UShER, trimAl) ไม่ต้องใช้ conda ไม่ต้องต่ออินเทอร์เน็ต และไม่ต้องใช้รหัสผ่านผู้ดูแลระบบตอนติดตั้ง
 
 | เครื่อง | ไฟล์ | วิธีติดตั้ง |
 |---|---|---|

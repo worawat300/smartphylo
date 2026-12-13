@@ -35,7 +35,7 @@ It supports both **viruses** and **bacteria**.
 | Workflow | Use it when | Steps |
 |---|---|---|
 | **Nextstrain pipeline (Augur)** | You want a new tree with a time tree, traits and a map | filter → align → tree → refine → … → export |
-| **IQ-TREE only** | You want an ML tree with ModelFinder (Auto), UFBoot and SH-aLRT (replicates adjustable, default 1,000), without Augur | (MAFFT) → IQ-TREE |
+| **IQ-TREE only** | You want an ML tree with ModelFinder (Auto), UFBoot and SH-aLRT (replicates adjustable, default 1,000), without Augur | (MAFFT) → (trimAl) → IQ-TREE |
 | **Existing tree → Add new sequences** | You want to add new samples to an existing tree | MAFFT `--add --keeplength` → place with IQ-TREE (`-g` keep the tree fixed, or `-t` start from it), EPA-ng + gappa, or UShER → (optionally continue with the time tree) |
 | **Existing tree → Re-analyse** | You want a time tree, traits and a map on an existing tree without rebuilding it | refine → … → export |
 
@@ -43,6 +43,24 @@ It supports both **viruses** and **bacteria**.
   time tree (by the set of samples below each branch) and shown in SmartPhylo View (Node labels → Support) with a threshold
 - **New samples** are coloured automatically in SmartPhylo View (`new_sample`); EPA-ng also gives each new sample a
   `placement_lwr` (confidence of its placement)
+### Alignment clean-up (on tab 5)
+
+| Option | Available in | Effect on coordinates |
+|---|---|---|
+| **Fill end gaps with N** | Nextstrain pipeline (virus) | length unchanged |
+| **Remove the reference sequence** | workflows that align to a reference | length unchanged, one sequence fewer |
+| **Mask sites (replace with N)** | Nextstrain pipeline | length unchanged |
+| **Trim columns with trimAl** | IQ-TREE only | **coordinates change** |
+
+- **Why they are kept apart:** Augur's ancestral, translate and clades steps use positions in reference coordinates.
+  Removing columns shifts every position after the cut, so amino-acid translation comes out wrong with no error.
+  Trimming is therefore offered only in the tree-building workflow; the full pipeline masks instead, which replaces
+  sites with N and keeps the length.
+- **Masking the ends:** useful for primer regions or unreliable read ends — give the number of sites to mask at each end
+- **trimAl modes:** `automated1` picks a method from the data, `gappyout` drops gap-rich columns, `gt` uses the
+  threshold you set
+- **Caution:** for closely related genomes (a single outbreak) trimming often removes real signal; it is off by default
+
 - **Choosing a placement engine:** IQ-TREE for up to a few thousand sequences; EPA-ng for thousands to tens of thousands
   (the tree is not changed); UShER is the fastest but suits only closely related genomes (e.g. a single outbreak) and gives no bootstrap values
 
