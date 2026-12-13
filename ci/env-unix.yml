@@ -14,3 +14,4 @@ dependencies:
   - gappa
   - usher
   - ucsc-fatovcf
+  - trimal

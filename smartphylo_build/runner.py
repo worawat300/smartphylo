@@ -22,8 +22,9 @@ TOOL_NAMES = {
     "gappa": ["gappa"],
     "usher": ["usher"],
     "faToVcf": ["faToVcf"],
+    "trimal": ["trimal"],
 }
-OPTIONAL_TOOLS = ["epa-ng", "gappa", "usher", "faToVcf"]
+OPTIONAL_TOOLS = ["epa-ng", "gappa", "usher", "faToVcf", "trimal"]
 
 
 def find_tool(name: str, path: Optional[str] = None) -> Optional[str]:

@@ -27,7 +27,7 @@ from .engine import (
 )
 from .datacheck import check_inputs, read_metadata
 from .pipeline import (
-    ALRT_REPS, COALESCENT_PRESETS, MODEL_AUTO, ROOT_MODES, UFBOOT_REPS, ProjectSettings, Step, build_steps, iqtree_report_path,
+    ALRT_REPS, COALESCENT_PRESETS, MODEL_AUTO, ROOT_MODES, TRIM_MODES, UFBOOT_REPS, ProjectSettings, Step, build_steps, iqtree_report_path,
     refine_node_data_path, refine_tree_path, shell_preview, validate_settings, view_paths,
 )
 from .refine_results import read_refine_summary
@@ -427,11 +427,59 @@ class MainWindow(QMainWindow):
         inner = QWidget()
         v = QVBoxLayout(inner)
 
-        # ---- Nextstrain pipeline: alignment and tree
-        g = self.grp_augur_tree = QGroupBox("Alignment and tree")
-        f = QFormLayout(g)
+        # ---- alignment clean-up (masking keeps the length, trimming does not)
+        g = self.grp_align = QGroupBox("Alignment clean-up")
+        f = self.form_align = QFormLayout(g)
         self.fill_gaps_cb = QCheckBox("Fill end gaps with N (--fill-gaps)")
         self._add(f, "fill_gaps", "", self.fill_gaps_cb)
+        self._add(f, "remove_reference", "", QCheckBox("Remove the reference sequence from the alignment "
+                                                        "(otherwise it stays and appears as a tip in the tree)"))
+        mw = QWidget()
+        mh = QHBoxLayout(mw)
+        mh.setContentsMargins(0, 0, 0, 0)
+        self.fields["mask_from_beginning"] = _spin(0, 100000, "Off")
+        self.fields["mask_from_end"] = _spin(0, 100000, "Off")
+        for cap, key in (("from the start", "mask_from_beginning"), ("from the end", "mask_from_end")):
+            mh.addWidget(self.fields[key])
+            mh.addWidget(QLabel(cap))
+            mh.addSpacing(12)
+        mh.addStretch()
+        f.addRow("Mask sites (replace with N)", mw)
+        self.fields["mask_from_beginning"].setToolTip(
+            "Masking replaces the sites with N and keeps the alignment length, so the reference coordinates "
+            "used by translate and clades still hold. Useful for unreliable primer regions at the ends.")
+        self._add(f, "mask_invalid", "", QCheckBox("Mask characters that are not valid nucleotides"))
+        tw = QWidget()
+        th = QHBoxLayout(tw)
+        th.setContentsMargins(0, 0, 0, 0)
+        self.fields["trim_alignment"] = QCheckBox("Trim columns with trimAl")
+        self.fields["trim_mode"] = _combo(TRIM_MODES)
+        self.fields["trim_gap_percent"] = _spin(0, 100)
+        self.fields["trim_gap_percent"].setSuffix("% data needed to keep a column")
+        th.addWidget(self.fields["trim_alignment"])
+        th.addWidget(self.fields["trim_mode"])
+        th.addWidget(self.fields["trim_gap_percent"])
+        th.addStretch()
+        f.addRow("Trim", tw)
+        self.trim_hint = QLabel("Trimming removes whole columns, so it is only offered here, where no reference "
+                                "coordinates are needed. For closely related genomes it often removes real signal — "
+                                "leave it off unless the alignment is ragged. automated1 picks a method from the data; "
+                                "gappyout drops gap-rich columns; gt uses the threshold on the right.")
+        self.trim_hint.setWordWrap(True)
+        self.trim_hint.setStyleSheet("color: #666;")
+        f.addRow("", self.trim_hint)
+        for w_ in (self.fields["trim_mode"], self.fields["trim_gap_percent"]):
+            w_.setEnabled(False)
+        self.fields["trim_alignment"].toggled.connect(self.fields["trim_mode"].setEnabled)
+        self.fields["trim_alignment"].toggled.connect(
+            lambda on: self.fields["trim_gap_percent"].setEnabled(on and self.fields["trim_mode"].currentText() == "gt"))
+        self.fields["trim_mode"].currentTextChanged.connect(
+            lambda m: self.fields["trim_gap_percent"].setEnabled(m == "gt" and self.fields["trim_alignment"].isChecked()))
+        v.addWidget(g)
+
+        # ---- Nextstrain pipeline: tree
+        g = self.grp_augur_tree = QGroupBox("Tree")
+        f = QFormLayout(g)
         self._add(f, "tree_method", "Tree method", _combo(["iqtree", "fasttree", "raxml"]))
         self._add(f, "tree_substitution_model", "Substitution model (blank = default)", QLineEdit())
         v.addWidget(g)
@@ -579,7 +627,17 @@ class MainWindow(QMainWindow):
         add = wf == "existing" and mode == "add"
         tail = wf == "augur" or (wf == "existing" and (mode == "reanalyse" or self.fields["continue_dating"].isChecked()))
         augur_iq = wf == "augur" and self.fields["tree_method"].currentText() == "iqtree"
+        virus = self.rb_virus.isChecked()
         self.grp_augur_tree.setVisible(wf == "augur")
+        aligns = (wf == "augur" and virus) or wf == "iqtree"
+        self.grp_align.setVisible(aligns)
+        fa = self.form_align
+        fa.setRowVisible(self.fields["fill_gaps"], wf == "augur" and virus)
+        fa.setRowVisible(self.fields["remove_reference"], aligns)
+        fa.setRowVisible(self.fields["mask_from_beginning"].parentWidget(), wf == "augur")
+        fa.setRowVisible(self.fields["mask_invalid"], wf == "augur")
+        fa.setRowVisible(self.fields["trim_alignment"].parentWidget(), wf == "iqtree")
+        fa.setRowVisible(self.trim_hint, wf == "iqtree")
         self.grp_existing.setVisible(wf == "existing")
         self.grp_add.setVisible(add)
         self.form_add.setRowVisible(self.fields["add_keep"], engine == "iqtree")
@@ -812,6 +870,8 @@ class MainWindow(QMainWindow):
         if getattr(self, "_loading_org", False):
             return
         org = "virus" if self.rb_virus.isChecked() else "bacteria"
+        if hasattr(self, "grp_align"):
+            QTimer.singleShot(0, self._update_workflow_ui)
         d = ProjectSettings.defaults_for(org)
         for key in ("timetree", "run_translate", "clock_filter_iqd", "fill_gaps", "iq_aligned"):
             wdg = self.fields[key]
@@ -923,7 +983,7 @@ class MainWindow(QMainWindow):
             extra += "\n⚠️ iqtree not found"
         opt = [t for t in OPTIONAL_TOOLS if not find_tool(t, path)]
         if opt:
-            extra += "\nℹ️ not found (only needed to add sequences with EPA-ng / UShER): " + ", ".join(opt)
+            extra += "\nℹ️ not found (only needed for EPA-ng / UShER placement and trimming): " + ", ".join(opt)
         QMessageBox.information(self, APP_TITLE, f"Found {ver}{extra}")
 
     def _check_fasta(self, s: ProjectSettings) -> str:
@@ -1216,7 +1276,7 @@ class MainWindow(QMainWindow):
         q.waitForFinished(60000)
         found = dict(line.split("\t", 1) for line in _decode(bytes(q.readAllStandardOutput())).splitlines()
                      if "\t" in line)
-        missing = [t for t in ("seqkit", "mafft", "FastTree", "epa-ng", "gappa", "usher", "faToVcf")
+        missing = [t for t in ("seqkit", "mafft", "FastTree", "epa-ng", "gappa", "usher", "faToVcf", "trimal")
                    if not found.get(t)]
         if not found.get("iqtree"):
             missing.append("iqtree (reinstall the engine: Settings → Set up Augur engine)")

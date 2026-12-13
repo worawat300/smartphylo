@@ -221,6 +221,41 @@ def test_augur_keep_support():
     assert "support" not in [x.key for x in build_steps(s)]
 
 
+def test_mask_and_trim():
+    seqs = w("m.fasta", "".join(f">s{i}\nACGTACGT\n" for i in range(5)))
+    meta = w("mmeta.tsv", "strain\tdate\n" + "".join(f"s{i}\t2020-01-01\n" for i in range(5)))
+    s = _base(sequences=seqs, metadata=meta, organism="bacteria", run_translate=False, run_filter=False,
+              timetree=False, mask_from_beginning=50, mask_from_end=30, mask_invalid=True)
+    st = build_steps(s)
+    assert st[0].key == "mask"
+    a = st[0].args
+    assert a[1] == "mask" and a[a.index("--mask-from-beginning") + 1] == "50"
+    assert a[a.index("--mask-from-end") + 1] == "30" and "--mask-invalid" in a
+    assert st[1].args[st[1].args.index("--alignment") + 1].endswith("masked.fasta")   # tree uses the masked file
+    s.mask_from_beginning = s.mask_from_end = 0
+    s.mask_invalid = False
+    assert [x.key for x in build_steps(s)][0] != "mask"
+    # remove reference (virus mode, where augur aligns)
+    v = _base(sequences=seqs, metadata=meta, reference=w("r.gb", "x"), run_translate=False, run_filter=False,
+              timetree=False, remove_reference=True)
+    assert "--remove-reference" in build_steps(v)[0].args
+    # trimming: IQ-TREE only workflow only, because it shifts the reference coordinates
+    q = _base(workflow="iqtree", sequences=seqs, iq_aligned=True, trim_alignment=True, trim_mode="gt",
+              trim_gap_percent=60)
+    st = build_steps(q)
+    assert [x.key for x in st] == ["trim", "iqtree"]
+    assert st[0].args[:2] == ["trimal", "-in"] and st[0].args[-2:] == ["-gt", "0.6"]
+    assert st[1].args[2].endswith("trimmed.fasta")
+    q.trim_mode = "automated1"
+    assert build_steps(q)[0].args[-1] == "-automated1"
+    assert validate_settings(q) == []
+    q.workflow, q.metadata = "augur", meta
+    assert any("shifts the reference coordinates" in e for e in validate_settings(q))
+    q.trim_mode = "nope"
+    q.workflow = "iqtree"
+    assert any("Unknown trimming mode" in e for e in validate_settings(q))
+
+
 def test_resolve_args():
     assert resolve_args(["augur", "x"])[1:] == ["x"]
     assert resolve_args(["no-such-tool-xyz", "a"]) == ["no-such-tool-xyz", "a"]

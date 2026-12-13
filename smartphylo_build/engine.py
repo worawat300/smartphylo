@@ -21,7 +21,7 @@ DISTRO = "SmartPhylo"
 OLD_DISTROS = ["AugurGUI"]                 # engine names used by earlier versions
 ENGINE_PREFIX = "/opt/augur"              # conda environment inside the distribution
 ENGINE_TAR = "augur-engine.tar.gz"
-WSL_TOOLS = ["augur", "seqkit", "mafft", "iqtree2", "iqtree", "FastTree", "epa-ng", "gappa", "usher", "faToVcf"]
+WSL_TOOLS = ["augur", "seqkit", "mafft", "iqtree2", "iqtree", "FastTree", "epa-ng", "gappa", "usher", "faToVcf", "trimal"]
 
 _DRIVE = re.compile(r"^([A-Za-z]):[\\/](.*)$")
 

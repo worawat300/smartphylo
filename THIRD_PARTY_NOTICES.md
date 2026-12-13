@@ -13,6 +13,7 @@ SmartPhylo is not affiliated with or endorsed by Nextstrain.
 | SeqKit | MIT | https://github.com/shenwei356/seqkit |
 | EPA-ng | AGPL-3.0 | https://github.com/pierrebarbera/epa-ng |
 | gappa | GPL-3.0 | https://github.com/lczech/gappa |
+| trimAl | GPL-3.0 | https://github.com/inab/trimal |
 | UShER | MIT | https://github.com/yatisht/usher |
 | faToVcf (UCSC Kent tools) | see https://genome.ucsc.edu/license/ | https://github.com/ucscGenomeBrowser/kent |
 | Qt for Python (PySide6) | LGPL-3.0 | https://www.qt.io/qt-for-python |

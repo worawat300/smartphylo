@@ -16,6 +16,7 @@ from . import newick, tasks
 ROOT_MODES = ["best", "least-squares", "min_dev", "oldest", "mid_point", "outgroup"]
 COALESCENT_PRESETS = ["opt", "skyline"]
 WORKFLOWS = ["augur", "iqtree", "existing"]
+TRIM_MODES = ["automated1", "gappyout", "gt"]
 EXISTING_MODES = ["add", "reanalyse"]
 PLACEMENT_ENGINES = ["iqtree", "epa-ng", "usher"]
 UFBOOT_REPS = 1000          # ค่าเริ่มต้น; IQ-TREE ต้องการ UFBoot อย่างน้อย 1000
@@ -68,8 +69,15 @@ class ProjectSettings:
     sequences_per_group: int = 0
     subsample_max: int = 0
 
-    # ---- alignment (เฉพาะไวรัส) ----
-    fill_gaps: bool = True
+    # ---- alignment ----
+    fill_gaps: bool = True               # เฉพาะไวรัส
+    remove_reference: bool = False       # ไม่เก็บลำดับ reference ไว้ใน alignment (และในต้นไม้)
+    mask_from_beginning: int = 0         # ปิดบัง (แทนด้วย N) กี่ตำแหน่งจากต้นสาย
+    mask_from_end: int = 0               # ปิดบังกี่ตำแหน่งจากท้ายสาย
+    mask_invalid: bool = False           # ปิดบังตัวอักษรที่ไม่ใช่นิวคลีโอไทด์
+    trim_alignment: bool = False         # ตัดคอลัมน์ด้วย trimAl (IQ-TREE only เท่านั้น)
+    trim_mode: str = "automated1"        # automated1 / gappyout / gt
+    trim_gap_percent: int = 50           # ใช้กับโหมด gt: ตัดคอลัมน์ที่มีข้อมูลน้อยกว่านี้ (%)
 
     # ---- tree ----
     tree_method: str = "iqtree"          # iqtree / fasttree / raxml
@@ -177,6 +185,7 @@ def validate_settings(s: ProjectSettings) -> List[str]:
         errs += _validate_existing(s)
     else:
         errs += _validate_augur(s)
+    errs += _validate_alignment(s)
     for label, path in [("exclude", s.exclude_file), ("auspice config", s.auspice_config),
                         ("lat_longs", s.lat_longs), ("colors", s.colors), ("clades", s.clades_file)]:
         if path and not os.path.isfile(path):
@@ -201,6 +210,22 @@ def _validate_tail(s: ProjectSettings, ids: Optional[List[str]]) -> List[str]:
                 errs.append("Outgroup tip(s) not found in the sequence file: " + ", ".join(missing))
     if s.timetree:
         errs += _validate_timetree(s)
+    return errs
+
+
+def _validate_alignment(s: ProjectSettings) -> List[str]:
+    """Masking keeps the alignment length, trimming does not — so trimming is only for tree building."""
+    errs = []
+    if min(s.mask_from_beginning, s.mask_from_end) < 0:
+        errs.append("Masked sites can't be a negative number")
+    if s.trim_alignment:
+        if s.workflow != "iqtree":
+            errs.append("Trimming removes alignment columns, which shifts the reference coordinates that "
+                        "translate and clades rely on. Use it in the IQ-TREE only workflow, or mask the ends instead.")
+        if s.trim_mode not in TRIM_MODES:
+            errs.append(f"Unknown trimming mode: {s.trim_mode}")
+        if s.trim_mode == "gt" and not 0 <= s.trim_gap_percent <= 100:
+            errs.append("The trimming threshold must be between 0 and 100%")
     return errs
 
 
@@ -427,10 +452,24 @@ def _steps_augur(s: ProjectSettings) -> List[Step]:
                 "--output", p("aligned.fasta"), "--nthreads", str(s.threads)]
         if s.fill_gaps:
             args.append("--fill-gaps")
+        if s.remove_reference:
+            args.append("--remove-reference")
         steps.append(Step("align", "Align", args, [p("aligned.fasta")]))
         alignment = p("aligned.fasta")
     else:
         alignment = seqs
+
+    # mask: replace sites with N but keep the length, so reference coordinates still hold
+    if s.mask_from_beginning or s.mask_from_end or s.mask_invalid:
+        args = [A, "mask", "--sequences", alignment, "--output", p("masked.fasta")]
+        if s.mask_from_beginning:
+            args += ["--mask-from-beginning", str(s.mask_from_beginning)]
+        if s.mask_from_end:
+            args += ["--mask-from-end", str(s.mask_from_end)]
+        if s.mask_invalid:
+            args.append("--mask-invalid")
+        steps.append(Step("mask", "Mask sites (keeps the alignment length)", args, [p("masked.fasta")]))
+        alignment = p("masked.fasta")
 
     # 3) tree
     support_from = ""
@@ -531,12 +570,20 @@ def _steps_iqtree(s: ProjectSettings) -> List[Step]:
         if _isfile(s.reference):
             args = [s.augur_cmd, "align", "--sequences", s.sequences, "--reference-sequence", s.reference,
                     "--output", p("aligned.fasta"), "--nthreads", str(s.threads)]
+            if s.remove_reference:
+                args.append("--remove-reference")
             steps.append(Step("align", "Align to the reference (MAFFT via Augur)", args, [p("aligned.fasta")]))
         else:
             steps.append(Step("align", "Align (MAFFT --auto)",
                               ["mafft", "--auto", "--thread", str(s.threads), s.sequences],
                               [p("aligned.fasta")], stdout=p("aligned.fasta")))
         alignment = p("aligned.fasta")
+    if s.trim_alignment:
+        mode = ["-gt", f"{s.trim_gap_percent / 100:g}"] if s.trim_mode == "gt" else [f"-{s.trim_mode}"]
+        steps.append(Step("trim", f"Trim alignment columns (trimAl {' '.join(mode)})",
+                          ["trimal", "-in", alignment, "-out", p("trimmed.fasta"), *mode],
+                          [p("trimmed.fasta")]))
+        alignment = p("trimmed.fasta")
     pre = iqtree_prefix(s)
     args = _iqtree_args(s, alignment, pre)
     og = _split(s.iq_outgroup)

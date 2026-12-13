@@ -29,7 +29,7 @@ from smartphylo_build.pipeline import ProjectSettings, build_steps, validate_set
 from smartphylo_build.runner import run_step  # noqa: E402
 
 TOOLS = ["augur", "mafft", "iqtree3", "iqtree2", "iqtree", "FastTree", "fasttree", "raxml-ng", "epa-ng", "gappa",
-         "usher", "faToVcf", "bash"]
+         "usher", "faToVcf", "trimal", "bash"]
 WSL = os.environ.get("AUGUR_GUI_ENGINE") == "wsl"
 MODES = [m for m in os.environ.get("SMARTPHYLO_MODES", "").split(",") if m]   # empty = all
 SKIP_DONE = os.environ.get("SMARTPHYLO_SKIP_DONE") == "1"
@@ -143,6 +143,50 @@ def _check(mode: str, name: str, ok: bool, tail: str) -> dict:
     return {"mode": mode, "step": name, "ok": bool(ok), "seconds": 0, "tail": tail}
 
 
+def run_one(mode: str, st) -> dict:
+    """Run a single step (same WSL handling as run_steps) and report it."""
+    wrap = None
+    if WSL:
+        from smartphylo_build.engine import wsl_wrap
+        wrap = wsl_wrap
+    t0 = time.time()
+    ok, log = run_step(st, wrap=wrap, timeout=600)
+    print(f"[{mode}] {st.key}: {'PASS' if ok else 'FAIL'} {log.strip()[-300:]}", flush=True)
+    return {"mode": mode, "step": st.key, "ok": ok, "seconds": round(time.time() - t0, 1), "tail": log[-600:]}
+
+
+def clean_up_steps(v: ProjectSettings, base: str, aln: str, meta: str) -> list:
+    """augur mask keeps the alignment length; trimAl removes columns."""
+    from smartphylo_build import tasks
+    res = []
+    n_in = len(next(tasks.read_fasta(aln), ("", ""))[1])
+
+    m = ProjectSettings.defaults_for("bacteria")
+    m.name, m.output_dir, m.threads = "mask", os.path.join(base, "mask"), 2
+    m.sequences, m.metadata, m.run_filter = aln, meta, False
+    m.mask_from_beginning, m.mask_from_end, m.mask_invalid = 60, 40, True
+    step = next(st for st in build_steps(m) if st.key == "mask")
+    res.append(run_one("mask", step))
+    out = os.path.join(m.output_dir, "results", "masked.fasta")
+    if os.path.isfile(out):
+        name, seq = next(tasks.read_fasta(out))
+        res.append(_check("mask", "length-kept", len(seq) == n_in, f"{n_in} → {len(seq)} columns"))
+        res.append(_check("mask", "ends-masked", set(seq[:60]) == {"N"} and set(seq[-40:]) == {"N"},
+                          f"{seq[:8]}… …{seq[-8:]}"))
+
+    q = ProjectSettings(workflow="iqtree", name="trim", output_dir=os.path.join(base, "trim"), threads=2,
+                        sequences=aln, iq_aligned=True, trim_alignment=True, trim_mode="gappyout")
+    step = next(st for st in build_steps(q) if st.key == "trim")
+    res.append(run_one("trim", step))
+    out = os.path.join(q.output_dir, "results", "trimmed.fasta")
+    if os.path.isfile(out):
+        recs = list(tasks.read_fasta(out))
+        lens = {len(s) for _, s in recs}
+        res.append(_check("trim", "columns-removed", len(lens) == 1 and 0 < lens.copy().pop() <= n_in,
+                          f"{n_in} → {lens} columns, {len(recs)} sequences"))
+    return res
+
+
 def _json_attrs(path: str) -> dict:
     """attribute name → number of nodes carrying it, in an Auspice JSON."""
     cnt: dict = {}
@@ -237,6 +281,8 @@ def new_workflows(v: ProjectSettings, out: str, label: str, data: str) -> list:
         a = _json_attrs(js)
         res.append(_check("reanalyse", "json-attrs", a.get("ufboot", 0) > 5 and a.get("num_date", 0) > 0,
                           json.dumps({k: a.get(k) for k in ("ufboot", "sh_alrt", "num_date")})))
+
+    res += clean_up_steps(v, base, old_aln, meta)
 
     # Nextstrain pipeline with IQ-TREE support values
     k = ProjectSettings.defaults_for("bacteria")
