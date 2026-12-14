@@ -1485,6 +1485,22 @@ function hit(sx,sy){
     if(n.parent && n.parent._vis){ const [x0,y0]=P.pt(n.parent._x,n._y); d=segDist(sx,sy,x0,y0,P.pt(n._x,n._y)[0],P.pt(n._x,n._y)[1]); }
     else { const [nx,ny]=P.pt(n._x,n._y); d=Math.hypot(sx-nx,sy-ny); }
     if(n.collapsed){ const [nx,ny]=P.pt(n._x,n._y); if(sx>=nx-2&&sx<=x+2&&Math.abs(sy-ny)<12) d=Math.min(d,1); }
+    // the connector drawn across this node's children (vertical line, or arc in circular layout)
+    if(!isTip(n) && !n.collapsed && n.children.length){
+      const c0=n.children[0], c1=n.children[n.children.length-1];
+      if(P.b.circ){
+        const cx=P.center[0], cy=P.center[1], r=P.rad(n._x)*P.v.z;
+        let a0=P.ang(c0._y), a1=P.ang(c1._y); if(a0>a1){ const t=a0; a0=a1; a1=t; }
+        let a=Math.atan2(sy-cy,sx-cx); const TAU=Math.PI*2;
+        while(a<a0) a+=TAU; while(a>=a0+TAU) a-=TAU;
+        if(a<=a1) d=Math.min(d, Math.abs(Math.hypot(sx-cx,sy-cy)-r)+1);
+      } else {
+        const X=P.X(n._x);
+        d=Math.min(d, segDist(sx,sy,X,P.Y(c0._y),X,P.Y(c1._y))+1);
+      }
+    }
+    // the short stem drawn to the left of the root
+    if(!n.parent && !P.b.circ){ const X=P.X(0), Y=P.Y(n._y); d=Math.min(d, segDist(sx,sy,X-8,Y,X,Y)); }
     if(d<bd){ bd=d; best=n; }
     // tip labels (rect)
     if(!P.b.circ && (isTip(n)||n.collapsed) && S.tipLab && !L.labelsHidden){ const lx=P.X(S.align?L.maxX:(n.collapsed?n._xmax:n._x))+7; if(sx>=lx && sx<=lx+L.labW && Math.abs(sy-y)<S.font*0.6 && bd>1){ bd=1; best=n; } }
