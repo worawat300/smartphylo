@@ -1409,6 +1409,17 @@ function render(pen, W, H, v, opts={}){
       else { x-=3; y-=off; }
       pen.text(t,x+(+S.nodeDx),y+(+S.nodeDy),weak?{...NS,align,color:'#94A3B8',bold:false}:{...NS,align}); }
   }
+  // Selection marker, drawn on top of everything. The halo alone follows the size of the
+  // selected clade, so a two-tip cherry in a dense tree changes only a few dozen pixels and
+  // is easy to miss; this ring is the same size whatever is selected.
+  if(selected && selected._vis && !EXPORT_MODE){
+    const [mx,my]=P.pt(selected.collapsed?selected._xmax:selected._x, selected._y);
+    if(mx>=-10 && mx<=W+10 && my>=-10 && my<=H+10){
+      pen.circle(mx,my,6.5,'#FFFFFF');
+      pen.circle(mx,my,5,'#0F766E');
+      pen.circle(mx,my,2,'#FFFFFF');
+    }
+  }
   // scale bar (no time axis)
   if(noTime && S.sbShow!==false){
     const unitsPerPx = 1/((b.circ?b.kr:b.kx)*v.z);
