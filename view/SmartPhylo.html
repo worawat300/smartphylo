@@ -1513,7 +1513,8 @@ function connSpans(P,n){
    near-zero branch lengths, where many nodes sit on the same pixel — several nodes compete for
    the same click, and the nearest one alone is not enough: clicking again cycles through this
    list (see the pointerup handler), so every node can be reached without zooming in. */
-function hitAll(sx,sy){
+function hitAll(sx,sy,R){
+  R=R||HIT_R;
   if(!L) return []; const P=mkProj(W,H,view); const cand=[];
   for(const n of L.vis){
     const [x,y]=P.pt(n.collapsed?n._xmax:n._x,n._y);
@@ -1544,17 +1545,23 @@ function hitAll(sx,sy){
         }
       }
     }
-    const score = d<HIT_R ? d : (dc<HIT_R ? HIT_R+dc : Infinity);
+    const score = d<R ? d : (dc<R ? R+dc : Infinity);
     if(score<Infinity) cand.push({n,d:score});
   }
   cand.sort((a,b)=>a.d-b.d);
   return cand.map(c=>c.n);
 }
-function hit(sx,sy){ return hitAll(sx,sy)[0] || null; }
+/* Branches are thin and a dense tree leaves wide gaps between them: on a 117-tip tree 13.6%
+   of the area inside the tree is further than HIT_R from any branch, a median of 25 px. Aiming
+   that precisely is not reasonable, so when nothing is within HIT_R fall back to the nearest
+   branch within REACH_R, as TreeViewer does. Clicking well clear of the tree still deselects. */
+const REACH_R=70;
+function hit(sx,sy){ return hitAll(sx,sy)[0] || hitAll(sx,sy,REACH_R)[0] || null; }
 /* Click once for the nearest node; click the same spot again to step to the next one under it. */
 let pickLast={x:-1e9,y:-1e9,i:0,said:false};
 function pickAt(sx,sy){
-  const c=hitAll(sx,sy);
+  let c=hitAll(sx,sy);
+  if(!c.length) c=hitAll(sx,sy,REACH_R).slice(0,1);   // nothing close by: take the nearest branch
   if(!c.length){ pickLast={x:-1e9,y:-1e9,i:0,said:pickLast.said}; return null; }
   const again = Math.abs(sx-pickLast.x)<=3 && Math.abs(sy-pickLast.y)<=3 && c.length>1;
   const i = again ? (pickLast.i+1)%c.length : 0;
