@@ -281,3 +281,13 @@ Every push to `main` is tested on Linux, macOS (Apple silicon and Intel) and Win
 
 The installers are built, installed and run on every platform as well; on Windows the analysis runs through the WSL engine.
 See the results under **Actions → Phase 0 feasibility → latest run → Summary**.
+
+## Licence
+
+SmartPhylo is released under the **GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)**. The full text is in [LICENSE](LICENSE).
+
+AGPL was chosen because Nextstrain Augur and EPA-ng, which the program is built around, use it. Matching their licence keeps the bundled installers free of conflict.
+
+In short: use, change and redistribute it freely, but if you distribute a modified version, or let others use one over a network, publish your changes under the same licence.
+
+For the licences of the external tools the program runs, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

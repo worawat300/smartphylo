@@ -1,5 +1,6 @@
 # Third-party software and data
 
+SmartPhylo itself is released under AGPL-3.0-or-later (see LICENSE).
 SmartPhylo Build runs these programs as separate commands; it does not modify them.
 SmartPhylo is not affiliated with or endorsed by Nextstrain.
 
@@ -15,7 +16,7 @@ SmartPhylo is not affiliated with or endorsed by Nextstrain.
 | gappa | GPL-3.0 | https://github.com/lczech/gappa |
 | trimAl | GPL-3.0 | https://github.com/inab/trimal |
 | UShER | MIT | https://github.com/yatisht/usher |
-| faToVcf (UCSC Kent tools) | see https://genome.ucsc.edu/license/ | https://github.com/ucscGenomeBrowser/kent |
+| faToVcf (UCSC Kent tools) | Command-line tools are MIT in kent-core; the full kent tree is free for personal, academic and non-profit use, and commercial use needs a licence from UCSC — see https://genome.ucsc.edu/license/ | https://github.com/ucscGenomeBrowser/kent-core |
 | Qt for Python (PySide6) | LGPL-3.0 | https://www.qt.io/qt-for-python |
 
 ## SmartPhylo View

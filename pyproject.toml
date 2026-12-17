@@ -8,6 +8,14 @@ dynamic = ["version"]
 description = "SmartPhylo Build: phylogenetic and time trees from sequences, powered by Nextstrain Augur"
 readme = "README.md"
 requires-python = ">=3.9"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
+authors = [{ name = "Worawat Dangsagul", email = "worawat.d@dmsc.mail.go.th" }]
+classifiers = [
+  "License :: OSI Approved :: GNU Affero General Public License v3 or later (AGPLv3+)",
+  "Programming Language :: Python :: 3",
+  "Topic :: Scientific/Engineering :: Bio-Informatics",
+]
 # Runtime dependencies (augur, PySide6, mafft, iqtree, seqkit) come from conda — see environment.yml
 dependencies = []
 
