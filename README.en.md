@@ -87,10 +87,10 @@ gappa, UShER): no conda, no internet connection and no administrator password ar
 
 | Computer | File | How |
 |---|---|---|
-| **Windows 10 / 11** | [⬇️ SmartPhylo-0.7.0-Windows-x64-Setup.exe](https://github.com/worawat300/smartphylo/releases/download/v0.7.0/SmartPhylo-0.7.0-Windows-x64-Setup.exe) (393 MB) | Double-click → Next until done. Needs WSL turned on (see below). |
-| **macOS, Apple silicon (M1–M4)** | [⬇️ SmartPhylo-0.7.0-MacOSX-arm64.pkg](https://github.com/worawat300/smartphylo/releases/download/v0.7.0/SmartPhylo-0.7.0-MacOSX-arm64.pkg) (398 MB) | Double-click, choose *Install for me only*. |
-| **macOS, Intel** | [⬇️ SmartPhylo-0.7.0-MacOSX-x86_64.pkg](https://github.com/worawat300/smartphylo/releases/download/v0.7.0/SmartPhylo-0.7.0-MacOSX-x86_64.pkg) (424 MB) | Double-click, choose *Install for me only*. |
-| **Linux** | [⬇️ SmartPhylo-0.7.0-Linux-x86_64.sh](https://github.com/worawat300/smartphylo/releases/download/v0.7.0/SmartPhylo-0.7.0-Linux-x86_64.sh) (530 MB) | `bash SmartPhylo-0.7.0-Linux-x86_64.sh` |
+| **Windows 10 / 11** | [⬇️ SmartPhylo-0.7.1-Windows-x64-Setup.exe](https://github.com/worawat300/smartphylo/releases/download/v0.7.1/SmartPhylo-0.7.1-Windows-x64-Setup.exe) (393 MB) | Double-click → Next until done. Needs WSL turned on (see below). |
+| **macOS, Apple silicon (M1–M4)** | [⬇️ SmartPhylo-0.7.1-MacOSX-arm64.pkg](https://github.com/worawat300/smartphylo/releases/download/v0.7.1/SmartPhylo-0.7.1-MacOSX-arm64.pkg) (398 MB) | Double-click, choose *Install for me only*. |
+| **macOS, Intel** | [⬇️ SmartPhylo-0.7.1-MacOSX-x86_64.pkg](https://github.com/worawat300/smartphylo/releases/download/v0.7.1/SmartPhylo-0.7.1-MacOSX-x86_64.pkg) (424 MB) | Double-click, choose *Install for me only*. |
+| **Linux** | [⬇️ SmartPhylo-0.7.1-Linux-x86_64.sh](https://github.com/worawat300/smartphylo/releases/download/v0.7.1/SmartPhylo-0.7.1-Linux-x86_64.sh) (530 MB) | `bash SmartPhylo-0.7.1-Linux-x86_64.sh` |
 
 Click a file name to download it. Older versions and release notes: [all releases](https://github.com/worawat300/smartphylo/releases).
 
