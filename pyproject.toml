@@ -11,8 +11,9 @@ requires-python = ">=3.9"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
 authors = [{ name = "Worawat Dangsagul", email = "worawat.d@dmsc.mail.go.th" }]
+# No "License ::" classifier: setuptools rejects classifiers alongside a PEP 639
+# license expression, and the expression above is the current way to state it.
 classifiers = [
-  "License :: OSI Approved :: GNU Affero General Public License v3 or later (AGPLv3+)",
   "Programming Language :: Python :: 3",
   "Topic :: Scientific/Engineering :: Bio-Informatics",
 ]
